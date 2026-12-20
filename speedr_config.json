@@ -10,5 +10,11 @@
   "stream": true,
   "chatgpt": true,
   "bilibili": true,
-  "geoip": true
+  "geoip": true,
+  "excludeRemarks": [
+    "剩余流量",
+    "到期时间",
+    "过期时间"
+  ],
+  "ntt": true
 }

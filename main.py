@@ -16,7 +16,7 @@ import time
 from speedr.parser import parse_link, parse_clash, parse_subscription
 from speedr.core import (
     SingBoxClient, tcp_ping, google_ping, download_speed,
-    unlock_checks, geo_info, outbound_ip, resolve,
+    unlock_checks, geo_info, outbound_ip, resolve, nat_type,
 )
 from speedr.export import export_png
 
@@ -90,13 +90,15 @@ def test_node(node, config):
         if config.get("netflix", True):
             enabled.add("Ntype")
         if config.get("stream", True):
-            enabled.update({"Dtype", "Htype", "Ytype", "Atype", "Ttype"})
+            enabled.update({"Dtype", "Htype", "Ytype", "Atype", "Ttype", "BahamutType"})
         if config.get("chatgpt", True):
             enabled.add("Ctype")
         if config.get("bilibili", True):
             enabled.add("Btype")
         result.update(unlock_checks(config["localAddress"], config["localPort"], enabled))
         result["Bltype"] = "解锁" if result["Btype"] else "N/A"
+        if config.get("ntt", True):
+            result["ntt"]["type"] = nat_type(config["localAddress"], config["localPort"])
         result["OutIP"] = outbound_ip(config["localAddress"], config["localPort"])
         if config.get("geoip", True):
             result["OutRes"] = geo_info(result["OutIP"])
@@ -147,7 +149,7 @@ def main():
         if args.group:
             for node in nodes:
                 node["group"] = args.group
-        nodes = filter_nodes(nodes, args.include, args.exclude)
+        nodes = filter_nodes(nodes, args.include, args.exclude + config.get("excludeRemarks", []))
         print("{} node(s) loaded".format(len(nodes)))
         for node in nodes:
             print("  {} - {}".format(node["group"], node["remarks"]))

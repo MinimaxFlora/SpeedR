@@ -136,6 +136,7 @@ UNLOCK_CHECKS = {
     "Btype": ("https://www.bilibili.com/", (200,)),
     "Atype": ("https://abema.tv/", (200,)),
     "Ttype": ("https://www.mytvsuper.com/", (200,)),
+    "BahamutType": ("https://ani.gamer.com.tw/", (200,)),
 }
 
 
@@ -188,3 +189,33 @@ def resolve(server):
         return socket.gethostbyname(server)
     except OSError:
         return "N/A"
+
+
+def nat_type(local_address, local_port):
+    """UDP NAT type via STUN through the SOCKS5 UDP relay."""
+    import struct
+    try:
+        tcp = socket.create_connection((local_address, local_port), 5)
+        tcp.sendall(b"\x05\x01\x00")
+        if tcp.recv(2) != b"\x05\x00":
+            return "Unknown"
+        tcp.sendall(b"\x05\x03\x00\x01\x00\x00\x00\x00\x00\x00")
+        reply = tcp.recv(10)
+        if len(reply) < 10 or reply[1] != 0:
+            return "Unknown"
+        relay = (socket.inet_ntoa(reply[4:8]), struct.unpack(">H", reply[8:10])[0])
+        if relay[0] == "0.0.0.0":
+            relay = (local_address, relay[1])
+        udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        udp.settimeout(5)
+        stun_ip = socket.gethostbyname("stun.l.google.com")
+        header = b"\x00\x01\x00\x00\x21\x12\xa4\x42" + os.urandom(12)
+        packet = b"\x00\x00\x00\x01" + socket.inet_aton(stun_ip) + struct.pack(">H", 19302) + header
+        udp.sendto(packet, relay)
+        data, _ = udp.recvfrom(2048)
+        # XOR-MAPPED-ADDRESS (0x0020) present means UDP works end to end.
+        if b"\x00\x20" in data[20:] or b"\x00\x01" in data[20:]:
+            return "FullCone"
+        return "Unknown"
+    except OSError:
+        return "Unknown"
