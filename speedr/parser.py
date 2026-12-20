@@ -304,21 +304,23 @@ def _clash_proxy(proxy):
     return _node(remarks, server, port, outbound)
 
 
-def parse_subscription(url):
-    """Fetch a subscription (base64 links or Clash YAML) into nodes."""
-    single = parse_link(url)
-    if single:
-        return [single]
-    response = requests.get(
-        url,
-        headers={"User-Agent": "Clash"},
-        timeout=20,
-    )
-    response.raise_for_status()
-    text = response.text.strip()
+SUBSCRIPTION_USER_AGENTS = [
+    "v2rayN/7.12.7",
+    "NekoBox/1.3.9 (Prefer ClashMeta Format)",
+    "sing-box/1.14.10",
+    "ClashMetaForAndroid/2.11.14.Meta",
+    "Clash",
+]
+
+
+def _is_placeholder(node):
+    return node["server_port"] >= 65535 or "不支持" in node["remarks"] or "请更换" in node["remarks"]
+
+
+def _parse_subscription_text(text):
     nodes = parse_clash(text)
     if nodes:
-        return nodes
+        return [node for node in nodes if not _is_placeholder(node)]
     try:
         decoded = _b64decode(text).decode("utf-8", "ignore")
     except Exception:
@@ -326,6 +328,36 @@ def parse_subscription(url):
     nodes = []
     for line in decoded.splitlines():
         node = parse_link(line)
-        if node:
+        if node and not _is_placeholder(node):
             nodes.append(node)
     return nodes
+
+
+def parse_subscription(url):
+    """Fetch a subscription (base64 links or Clash YAML) into nodes.
+
+    Airports gate protocols by User-Agent and return placeholder nodes
+    to clients they consider unsupported, so try several identities and
+    keep the response with the most real nodes.
+    """
+    single = parse_link(url)
+    if single:
+        return [single]
+    best = []
+    last_error = None
+    for user_agent in SUBSCRIPTION_USER_AGENTS:
+        try:
+            response = requests.get(
+                url, headers={"User-Agent": user_agent}, timeout=20)
+            response.raise_for_status()
+        except requests.RequestException as error:
+            last_error = error
+            continue
+        nodes = _parse_subscription_text(response.text.strip())
+        if len(nodes) > len(best):
+            best = nodes
+        if len(best) > 5:
+            break
+    if not best and last_error:
+        raise last_error
+    return best
