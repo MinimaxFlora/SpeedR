@@ -209,8 +209,10 @@ def parse_clash(text):
         cfg = yaml.safe_load(text)
     except Exception:
         return []
+    if not isinstance(cfg, dict):
+        return []
     nodes = []
-    for proxy in (cfg or {}).get("proxies", []) or []:
+    for proxy in cfg.get("proxies", []) or []:
         node = _clash_proxy(proxy)
         if node:
             nodes.append(node)
