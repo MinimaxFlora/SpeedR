@@ -100,8 +100,15 @@ def google_ping(local_address, local_port, count=4):
     return loss, (sum(times) / len(times) if times else 0)
 
 
-def download_speed(local_address, local_port, url, seconds=10):
-    """Return (avg bytes/s, max bytes/s, bytes used)."""
+DOWNLOAD_URLS = [
+    "https://speed.cloudflare.com/__down?bytes=100000000",
+    "http://cachefly.cachefly.net/100mb.test",
+    "https://proof.ovh.net/files/100Mb.dat",
+    "http://speedtest.tele2.net/100MB.zip",
+]
+
+
+def _download_once(local_address, local_port, url, seconds):
     start = time.time()
     received = 0
     samples = []
@@ -111,7 +118,10 @@ def download_speed(local_address, local_port, url, seconds=10):
         with SESSION.get(
             url, proxies=proxies(local_address, local_port),
             timeout=seconds + 10, stream=True,
+            headers={"User-Agent": "Mozilla/5.0"},
         ) as response:
+            if response.status_code != 200:
+                return 0, 0, 0
             for chunk in response.iter_content(65536):
                 received += len(chunk)
                 now = time.time()
@@ -125,6 +135,16 @@ def download_speed(local_address, local_port, url, seconds=10):
     elapsed = max(time.time() - start, 0.001)
     avg = received / elapsed if received else 0
     return avg, (max(samples) if samples else avg), received
+
+
+def download_speed(local_address, local_port, url, seconds=10):
+    """Return (avg bytes/s, max bytes/s, bytes used), trying fallback mirrors."""
+    urls = [url] + [u for u in DOWNLOAD_URLS if u != url] if url else DOWNLOAD_URLS
+    for candidate in urls:
+        result = _download_once(local_address, local_port, candidate, seconds)
+        if result[2] > 0:
+            return result
+    return 0, 0, 0
 
 
 UNLOCK_CHECKS = {
