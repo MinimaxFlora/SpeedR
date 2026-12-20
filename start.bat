@@ -1,11 +1,10 @@
 @echo off
-chcp 65001 >nul
 cd /d %~dp0
 :start
 echo ====================================
-echo 1. 开始测速
-echo 2. 首次安装依赖 (pip)
-echo 3. 退出
+echo 1. Start speed test
+echo 2. Install dependencies (first time)
+echo 3. Exit
 echo ====================================
 choice /c 123
 if %errorlevel%==3 exit
@@ -17,8 +16,13 @@ pip install -r requirements.txt
 pause
 goto start
 :test
-set /p SUB=订阅链接: 
-set /p GROUP=组名: 
+python -c "import requests, PIL, yaml" 2>nul || goto needpip
+set /p SUB=Subscription URL: 
+set /p GROUP=Group name: 
 python main.py -u "%SUB%" -g "%GROUP%" -y
+pause
+goto start
+:needpip
+echo Dependencies not installed. Choose 2 first.
 pause
 goto start
