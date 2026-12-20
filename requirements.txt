@@ -1,0 +1,5 @@
+# Python 3.10+ (tested on 3.12 / 3.14)
+Pillow==13.0.0
+requests[socks]==2.34.2
+PySocks==1.7.1
+PyYAML==6.0.5

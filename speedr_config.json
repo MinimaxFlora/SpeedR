@@ -1,0 +1,14 @@
+{
+  "localAddress": "127.0.0.1",
+  "localPort": 10870,
+  "ping": true,
+  "gping": true,
+  "speed": true,
+  "speedSeconds": 10,
+  "downloadUrl": "https://speed.cloudflare.com/__down?bytes=100000000",
+  "netflix": true,
+  "stream": true,
+  "chatgpt": true,
+  "bilibili": true,
+  "geoip": true
+}
